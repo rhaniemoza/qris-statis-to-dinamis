@@ -176,6 +176,12 @@ const ORDER_TEXT =
   + 'Chat aja ke WA: https://wa.me/' + WA_ORDER + '\n'
   + 'Bilang "mau dibuatin bot QRIS", nanti dibantu sampai jalan.';
 
+// Menu perintah di samping kiri kotak chat Telegram (tombol "/").
+const COMMANDS = [
+  { command: 'start', description: 'Mulai bot dan lihat cara pakai' },
+  { command: 'qris', description: 'Buat QRIS dinamis (owner: /qris 25000)' },
+];
+
 // ---------- alur ----------
 
 async function replyDynamic(chatId, staticPayload, amount) {
@@ -354,6 +360,12 @@ async function main() {
   const me = await tg('getMe', {});
   log('bot jalan sebagai @' + me.username + ' (id ' + me.id + ')'
     + (OWNER_IDS.length ? ', owner: ' + OWNER_IDS.join(',') : ', owner belum diset (kirim /id ke bot lalu isi OWNER_TELEGRAM_ID)'));
+  try {
+    await tg('setMyCommands', { commands: COMMANDS });
+    log('menu perintah diset: /start, /qris');
+  } catch (e) {
+    log('setMyCommands gagal:', e.message);
+  }
   let offset = 0;
   for (;;) {
     try {
