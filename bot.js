@@ -191,7 +191,8 @@ async function replyDynamic(chatId, staticPayload, amount) {
   const png = await QRCode.toBuffer(dynamic, { width: 512, margin: 2, errorCorrectionLevel: 'M' });
   const caption = 'QRIS dinamis ' + formatRp(amount) + '\n'
     + 'Merchant: ' + merchant + '\n'
-    + 'Scan pakai aplikasi pembayaran apa aja. Nominal udah pas — jangan diubah.';
+    + 'Scan pakai aplikasi pembayaran apa aja. Nominal udah pas — jangan diubah.\n'
+    + 'Bayar dalam 10 menit ya.';
   await sendPhoto(chatId, png, caption);
   log('convert ok chat=' + chatId + ' amount=' + amount + ' merchant=' + merchant);
 }
