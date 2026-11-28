@@ -31,6 +31,7 @@ const FILE_API = 'https://api.telegram.org/file/bot' + TOKEN;
 const PENDING_TTL_MS = 10 * 60 * 1000; // sesi pengunjung 10 menit
 const MAX_AMOUNT = 100000000; // Rp100 jt
 const sessions = new Map(); // chatId -> { payload, at }
+const awaitingAmount = new Set(); // chatId owner yang habis tekan /qris, tinggal kirim nominal
 const rateLimit = new Map(); // chatId -> { count, hourStart, lastAt }
 
 function log(...a) {
@@ -163,7 +164,7 @@ function startText(owner) {
     + '1. Kirim foto/gambar QRIS statis lo, atau tempel kode payload-nya.\n'
     + '2. Kirim jumlahnya (mis. 25000 atau 25rb).\n'
     + '3. Gue balas gambar QRIS dinamis — tinggal scan, nominalnya udah pas.\n\n'
-    + 'Perintah: /qris <jumlah> (owner), /order (mau dibuatin bot), /id (cek ID Telegram lo).';
+    + 'Perintah: /qris terus masukin nominal (owner), /order (mau dibuatin bot), /id (cek ID Telegram lo).';
   if (owner) {
     t += '\n\nLo owner — kirim jumlah aja (mis. 25000), gue bikinin QRIS dinamis dari QRIS lo.';
   }
@@ -179,7 +180,7 @@ const ORDER_TEXT =
 // Menu perintah di samping kiri kotak chat Telegram (tombol "/").
 const COMMANDS = [
   { command: 'start', description: 'Mulai bot dan lihat cara pakai' },
-  { command: 'qris', description: 'Buat QRIS dinamis (owner: /qris 25000)' },
+  { command: 'qris', description: 'Buat QRIS dinamis — tinggal masukin nominal' },
 ];
 
 // ---------- alur ----------
@@ -234,23 +235,25 @@ async function handleUpdate(upd) {
       await sendMessage(chatId, ORDER_TEXT);
       return;
     }
-    // /qris <jumlah> — owner saja
+    // /qris — tekan dari menu, terus kirim nominal. /qris 25000 juga tetap jalan.
     if (text.startsWith('/qris')) {
       if (!isOwner(chatId)) {
         await sendMessage(chatId, 'Perintah /qris cuma buat owner. Kalau mau convert QRIS lo sendiri, kirim foto QRIS-nya dulu ya.');
         return;
       }
       const amount = parseAmount(text.slice(5).trim());
-      if (!amount) {
-        await sendMessage(chatId, 'Formatnya: /qris 25000 (atau /qris 25rb).');
+      if (amount) {
+        const payload = loadOwnerPayload();
+        if (!payload) {
+          await sendMessage(chatId, 'QRIS statis owner belum diset di server. Kabari admin ya.');
+          return;
+        }
+        await replyDynamic(chatId, payload, amount);
         return;
       }
-      const payload = loadOwnerPayload();
-      if (!payload) {
-        await sendMessage(chatId, 'QRIS statis owner belum diset di server. Kabari admin ya.');
-        return;
-      }
-      await replyDynamic(chatId, payload, amount);
+      sessions.delete(chatId);
+      awaitingAmount.add(chatId);
+      await sendMessage(chatId, 'Masukin nominalnya, misal 25000 atau 25rb.');
       return;
     }
 
@@ -303,6 +306,7 @@ async function handleUpdate(upd) {
     const amount = parseAmount(text);
     if (amount) {
       if (isOwner(chatId)) {
+        awaitingAmount.delete(chatId);
         const payload = loadOwnerPayload();
         if (!payload) {
           await sendMessage(chatId, 'QRIS statis owner belum diset di server. Kabari admin ya.');
